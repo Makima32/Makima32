@@ -114,31 +114,25 @@ def chip(x, y, label, bg, fg, size=13, cls=""):
 
 # ---------------------------------------------------------------- rueda
 def spokes(R, sw=2.0):
-    """Los 8 radios con su mango (cápsula fuera del aro), uno por elemento, empezando arriba y en sentido horario."""
-    out, hub = [], R * 0.2
+    """Los 8 radios, uno por elemento, empezando arriba y en sentido horario: cada uno sale del buje,
+    atraviesa el aro y acaba en una bola."""
+    out, hub = [], R * 0.21
+    bd, br = R * 1.48, R * 0.22          # distancia al centro de la bola y su radio
     for i in range(8):
         a = math.radians(i * 45 - 90)
         c, s = math.cos(a), math.sin(a)
-        out.append(f'<line x1="{hub*c:.1f}" y1="{hub*s:.1f}" x2="{R*1.16*c:.1f}" y2="{R*1.16*s:.1f}" stroke-width="{sw*1.6}"/>'
-                   f'<rect x="-{sw*3:.1f}" y="{-R*1.56:.1f}" width="{sw*6:.1f}" height="{R*0.4:.1f}" rx="{sw*3:.1f}" '
-                   f'transform="rotate({i*45})" fill="none" stroke-width="{sw*1.3}"/>')
+        out.append(f'<line x1="{hub*c:.1f}" y1="{hub*s:.1f}" x2="{(bd-br)*c:.1f}" y2="{(bd-br)*s:.1f}" stroke-width="{sw*1.6}"/>'
+                   f'<circle cx="{bd*c:.1f}" cy="{bd*s:.1f}" r="{br:.1f}" fill-opacity=".14" stroke-width="{sw*1.3}"/>')
     return out
 
 
 def wheel(R, sw=2.0):
-    """Rueda de ocho radios con mangos. Geometría propia, simetría de 45°."""
-    p = [f'<circle r="{R}" fill="none" stroke-width="{sw*1.3}"/>',
-         f'<circle r="{R-12}" fill="none" stroke-width="{sw*0.6}"/>',
-         f'<circle r="{R*0.2:.1f}" fill="none" stroke-width="{sw*1.3}"/>',
-         f'<circle r="{R*0.08:.1f}" fill="none" stroke-width="{sw}"/>']
-    p += spokes(R, sw)
-    for i in range(8):
-        # rombo entre radios, sobre el aro interior
-        b = math.radians(i * 45 + 22.5 - 90)
-        mx, my = (R - 6) * math.cos(b), (R - 6) * math.sin(b)
-        p.append(f'<rect x="-4" y="-4" width="8" height="8" transform="translate({mx:.1f} {my:.1f}) rotate({i*45+22.5+45})" '
-                 f'fill="none" stroke-width="{sw*0.8}"/>')
-    return "".join(p)
+    """Rueda de ocho radios con bolas en las puntas. Geometría propia, simetría de 45°.
+    Llega hasta 1,7·R del centro. El color de trazo y relleno lo pone el grupo que la contiene."""
+    p = [f'<circle r="{R}" fill="none" stroke-width="{sw*1.5}"/>',
+         f'<circle r="{R-10}" fill="none" stroke-width="{sw*0.7}"/>',
+         f'<circle r="{R*0.21:.1f}" fill-opacity=".14" stroke-width="{sw*1.3}"/>']
+    return "".join(p + spokes(R, sw))
 
 
 # Gira 45° con un golpe seco y se asienta: por la simetría el bucle no tiene salto.
@@ -195,6 +189,15 @@ def banner():
         f"@keyframes badaptglow{{0%{{opacity:.5}}{p(IMPACT)}{{opacity:.75}}{p(IMPACT+SHOW)}{{opacity:.7}}"
         f"{p(IMPACT+SHOW+.4)},100%{{opacity:.5}}}}"
         f".bwheel{{animation:badapt {D*TURNS}s cubic-bezier(.5,0,.2,1) {DELAY-IMPACT}s infinite both}}"
+        # fuerza: se encoge al coger impulso y en el golpe se hincha un poco y rebota
+        f"@keyframes punch{{0%{{transform:scale(1)}}{p(.08)}{{transform:scale(.97)}}{p(IMPACT)}{{transform:scale(1.05)}}"
+        f"{p(IMPACT+.1)}{{transform:scale(.99)}}{p(IMPACT+.22)},100%{{transform:scale(1)}}}}"
+        f".punch{{animation:punch {D}s ease-out {WD}}}"
+        # estela: dos copias que van unas centésimas por detrás y solo se ven mientras gira
+        f"@keyframes trail{{0%,{p(.06)}{{opacity:0}}{p(.12)},{p(IMPACT)}{{opacity:1}}{p(IMPACT+.08)},100%{{opacity:0}}}}"
+        f".trail{{animation:trail {D}s linear {WD}}}"
+        f".bwT1{{animation:badapt {D*TURNS}s cubic-bezier(.5,0,.2,1) {DELAY-IMPACT+.03:.2f}s infinite both}}"
+        f".bwT2{{animation:badapt {D*TURNS}s cubic-bezier(.5,0,.2,1) {DELAY-IMPACT+.06:.2f}s infinite both}}"
         f".bwheelglow{{animation:badaptglow {D}s ease-out {DELAY-IMPACT}s infinite both}}"
     ]
     # carga: mientras gira, la luz recorre los 8 radios uno tras otro; al golpear están todos
@@ -224,13 +227,16 @@ def banner():
 
     # rueda de fondo, visible pero por detrás del nombre
     # va en el mismo ciclo que la detección: cada giro dispara el efecto de visión
-    wb = wheel(115, 2.0)   # con las puntas largas llega a ~180 px del centro: cabe en los 360 de alto
-    o.append('<g transform="translate(600 182)">'
-             f'<g class="halo" opacity=".35" filter="url(#wg)" stroke="{CYAN}"><g class="bwheel">{wb}</g></g>'
-             f'<g class="bwheelglow" stroke="{CYAN}"><g class="bwheel">{wb}</g></g>'
-             f'<g stroke="#B8FAFF" filter="url(#sg)"><g class="bwheel">'
-             + "".join(f'<g class="sp{i}" opacity="0">{sp}</g>' for i, sp in enumerate(spokes(115, 2.0)))
-             + '</g></g></g>')
+    WR = 100                # con las bolas llega a 1,7·R = ~170 px del centro: cabe en los 360 de alto
+    wb = wheel(WR, 2.0)
+    o.append('<g transform="translate(600 182)"><g class="punch">'
+             f'<g class="trail" opacity="0" stroke="{CYAN}" fill="{CYAN}">'
+             f'<g opacity=".22"><g class="bwT1">{wb}</g></g><g opacity=".1"><g class="bwT2">{wb}</g></g></g>'
+             f'<g class="halo" opacity=".35" filter="url(#wg)" stroke="{CYAN}" fill="{CYAN}"><g class="bwheel">{wb}</g></g>'
+             f'<g class="bwheelglow" stroke="{CYAN}" fill="{CYAN}"><g class="bwheel">{wb}</g></g>'
+             f'<g stroke="#B8FAFF" fill="#B8FAFF" filter="url(#sg)"><g class="bwheel">'
+             + "".join(f'<g class="sp{i}" opacity="0">{sp}</g>' for i, sp in enumerate(spokes(WR, 2.0)))
+             + '</g></g></g></g>')
 
     # nombre: copia borrosa (difusión) + nítida
     def name_text(fill, extra=""):
@@ -466,7 +472,7 @@ def divider():
 def footer():
     W, H = 1200, 150
     o = [f'<rect x="0" y="0" width="1200" height="1.5" fill="{STEEL}" opacity=".7"/>',
-         f'<g transform="translate(600 78)"><g class="wheelglow" style="--o:.55;--o2:1" stroke="{CYAN}">'
+         f'<g transform="translate(600 78)"><g class="wheelglow" style="--o:.55;--o2:1" stroke="{CYAN}" fill="{CYAN}">'
          f'<g class="wheel">{wheel(34, 1.1)}</g></g></g>',
          text(56, 84, "■ fin de la transmisión", MM, 13, MUTED),
          text(1144, 84, "makima32 · 2026", MM, 13, MUTED, anchor="end")]
